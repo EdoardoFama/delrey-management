@@ -1,7 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Abastecimento, CombustivelResumo } from '../types'
 import LoadingState from '../components/LoadingState'
+import SuggestionInput from '../components/SuggestionInput'
+
+interface SugestoesMemoria {
+  litros: string[]
+  valorTotal: string[]
+  postos: string[]
+  observacoes: string[]
+}
+
+const EMPTY_MEMORIA: SugestoesMemoria = {
+  litros: [],
+  valorTotal: [],
+  postos: [],
+  observacoes: [],
+}
+
+function getMemoriaKey() {
+  const vehicleId = localStorage.getItem('vehicle_id') || 'default'
+  return `combustivel_sugestoes_${vehicleId}`
+}
+
+function loadMemoria(): SugestoesMemoria {
+  try {
+    const raw = localStorage.getItem(getMemoriaKey())
+    if (!raw) return EMPTY_MEMORIA
+    const parsed = JSON.parse(raw)
+    return {
+      litros: Array.isArray(parsed.litros) ? parsed.litros : [],
+      valorTotal: Array.isArray(parsed.valorTotal) ? parsed.valorTotal : [],
+      postos: Array.isArray(parsed.postos) ? parsed.postos : [],
+      observacoes: Array.isArray(parsed.observacoes) ? parsed.observacoes : [],
+    }
+  } catch {
+    return EMPTY_MEMORIA
+  }
+}
+
+function mergeUnique(primary: string[], secondary: string[], limit = 25): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of [...primary, ...secondary]) {
+    const clean = item?.trim()
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (!seen.has(key)) {
+      seen.add(key)
+      out.push(clean)
+      if (out.length >= limit) break
+    }
+  }
+  return out
+}
 
 const inputCls = 'w-full bg-[#0a0a12] border border-purple-900/40 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500 transition-colors'
 const labelCls = 'block text-xs text-gray-500 mb-1'
@@ -46,6 +98,22 @@ export default function Combustivel() {
   const [saving, setSaving] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editForm, setEditForm] = useState<Form | null>(null)
+  const [memoria, setMemoria] = useState<SugestoesMemoria>(loadMemoria)
+
+  function salvarNaMemoria(dados: { litros?: string; valorTotal?: string; posto?: string; observacoes?: string }) {
+    setMemoria((prev) => {
+      const next: SugestoesMemoria = {
+        litros: mergeUnique(dados.litros ? [dados.litros] : [], prev.litros),
+        valorTotal: mergeUnique(dados.valorTotal ? [dados.valorTotal] : [], prev.valorTotal),
+        postos: mergeUnique(dados.posto ? [dados.posto] : [], prev.postos),
+        observacoes: mergeUnique(dados.observacoes ? [dados.observacoes] : [], prev.observacoes),
+      }
+      try {
+        localStorage.setItem(getMemoriaKey(), JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }
 
   // Filtros
   const [filtroMes, setFiltroMes] = useState<string>('')
@@ -61,12 +129,43 @@ export default function Combustivel() {
       filtroPosto || undefined,
       filtroTipo || undefined
     ).then(r => {
-      setResumo(r as CombustivelResumo)
+      const data = r as CombustivelResumo
+      setResumo(data)
       setLoading(false)
+
+      // Alimenta a memória local com os valores já registrados no banco
+      if (data?.abastecimentos?.length) {
+        const litrosDb = data.abastecimentos
+          .filter(a => a.litros != null && Number(a.litros) > 0)
+          .map(a => String(Number(a.litros)))
+        const valoresDb = data.abastecimentos
+          .filter(a => a.valorTotal != null && Number(a.valorTotal) > 0)
+          .map(a => String(Number(a.valorTotal)))
+        const postosDb = [
+          ...data.abastecimentos.map(a => a.posto || ''),
+          ...(data.postos || []),
+        ]
+        const obsDb = data.abastecimentos.map(a => a.observacoes || '')
+
+        setMemoria((prev) => {
+          const next: SugestoesMemoria = {
+            litros: mergeUnique(prev.litros, litrosDb),
+            valorTotal: mergeUnique(prev.valorTotal, valoresDb),
+            postos: mergeUnique(prev.postos, postosDb),
+            observacoes: mergeUnique(prev.observacoes, obsDb),
+          }
+          try {
+            localStorage.setItem(getMemoriaKey(), JSON.stringify(next))
+          } catch {}
+          return next
+        })
+      }
     })
   }
 
   useEffect(() => { recarregar() }, [filtroAno, filtroMes, filtroPosto, filtroTipo])
+
+  const sugestoes = useMemo(() => memoria, [memoria])
 
   const isPrimeiroAbastecimento = resumo?.abastecimentos.length === 0
 
@@ -84,6 +183,12 @@ export default function Combustivel() {
       posto: form.posto || null,
       tanqueCheio: form.tanqueCheio,
       observacoes: form.observacoes || null,
+    })
+    salvarNaMemoria({
+      litros: form.litros,
+      valorTotal: form.valorTotal,
+      posto: form.posto,
+      observacoes: form.observacoes,
     })
     setForm(emptyForm())
     setShowForm(false)
@@ -104,6 +209,12 @@ export default function Combustivel() {
       posto: editForm.posto || null,
       tanqueCheio: editForm.tanqueCheio,
       observacoes: editForm.observacoes || null,
+    })
+    salvarNaMemoria({
+      litros: editForm.litros,
+      valorTotal: editForm.valorTotal,
+      posto: editForm.posto,
+      observacoes: editForm.observacoes,
     })
     setEditingId(null)
     setEditForm(null)
@@ -243,22 +354,42 @@ export default function Combustivel() {
               </div>
               <div>
                 <label className={labelCls}>Valor total (R$) *</label>
-                <input type="number" step="0.01" required value={form.valorTotal}
-                  onChange={e => setForm(p => ({ ...p, valorTotal: e.target.value }))}
-                  placeholder="ex: 150.00" className={inputCls} />
+                <SuggestionInput
+                  type="number"
+                  step="0.01"
+                  required
+                  value={form.valorTotal}
+                  onChange={v => setForm(p => ({ ...p, valorTotal: v }))}
+                  suggestions={sugestoes.valorTotal}
+                  placeholder="ex: 150.00"
+                  suffix="R$"
+                  className={inputCls}
+                />
               </div>
               <div>
                 <label className={labelCls}>Litros (opcional)</label>
-                <input type="number" step="0.001" value={form.litros}
-                  onChange={e => setForm(p => ({ ...p, litros: e.target.value }))}
-                  placeholder="ex: 35.500" className={inputCls} />
+                <SuggestionInput
+                  type="number"
+                  step="0.001"
+                  value={form.litros}
+                  onChange={v => setForm(p => ({ ...p, litros: v }))}
+                  suggestions={sugestoes.litros}
+                  placeholder="ex: 35.500"
+                  suffix="L"
+                  className={inputCls}
+                />
               </div>
               
               <div>
                 <label className={labelCls}>Posto</label>
-                <input type="text" value={form.posto}
-                  onChange={e => setForm(p => ({ ...p, posto: e.target.value }))}
-                  placeholder="ex: Shell Av. Brasil" className={inputCls} />
+                <SuggestionInput
+                  type="text"
+                  value={form.posto}
+                  onChange={v => setForm(p => ({ ...p, posto: v }))}
+                  suggestions={sugestoes.postos}
+                  placeholder="ex: Shell Av. Brasil"
+                  className={inputCls}
+                />
               </div>
               <div className="flex items-center pt-6">
                 <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
@@ -270,8 +401,14 @@ export default function Combustivel() {
               </div>
               <div className="sm:col-span-3">
                 <label className={labelCls}>Observações</label>
-                <input type="text" value={form.observacoes}
-                  onChange={e => setForm(p => ({ ...p, observacoes: e.target.value }))} className={inputCls} />
+                <SuggestionInput
+                  type="text"
+                  value={form.observacoes}
+                  onChange={v => setForm(p => ({ ...p, observacoes: v }))}
+                  suggestions={sugestoes.observacoes}
+                  placeholder="ex: Estrada, aditivada, calibragem..."
+                  className={inputCls}
+                />
               </div>
             </div>
             
@@ -299,7 +436,7 @@ export default function Combustivel() {
       ) : resumo && (
         <div className="space-y-2">
           {resumo.abastecimentos.map((a: Abastecimento) => (
-            <div key={a.id} className="bg-[#16162a] border border-purple-900/30 rounded-xl overflow-hidden">
+            <div key={a.id} className={`bg-[#16162a] border border-purple-900/30 rounded-xl ${editingId === a.id ? 'overflow-visible' : 'overflow-hidden'}`}>
               {editingId !== a.id ? (
                 <div className="flex items-center gap-4 px-5 py-4">
                   <div className="flex-1 min-w-0">
@@ -362,16 +499,45 @@ export default function Combustivel() {
                       </div>
                     )}
                     <div><label className={labelCls}>Valor total *</label>
-                      <input type="number" step="0.01" required value={editForm!.valorTotal}
-                        onChange={e => setEditForm(p => p ? { ...p, valorTotal: e.target.value } : null)} className={inputCls} />
+                      <SuggestionInput
+                        type="number"
+                        step="0.01"
+                        required
+                        value={editForm!.valorTotal}
+                        onChange={v => setEditForm(p => p ? { ...p, valorTotal: v } : null)}
+                        suggestions={sugestoes.valorTotal}
+                        suffix="R$"
+                        className={inputCls}
+                      />
                     </div>
                     <div><label className={labelCls}>Litros</label>
-                      <input type="number" step="0.001" value={editForm!.litros}
-                        onChange={e => setEditForm(p => p ? { ...p, litros: e.target.value } : null)} className={inputCls} />
+                      <SuggestionInput
+                        type="number"
+                        step="0.001"
+                        value={editForm!.litros}
+                        onChange={v => setEditForm(p => p ? { ...p, litros: v } : null)}
+                        suggestions={sugestoes.litros}
+                        suffix="L"
+                        className={inputCls}
+                      />
                     </div>
                     <div><label className={labelCls}>Posto</label>
-                      <input type="text" value={editForm!.posto}
-                        onChange={e => setEditForm(p => p ? { ...p, posto: e.target.value } : null)} className={inputCls} />
+                      <SuggestionInput
+                        type="text"
+                        value={editForm!.posto}
+                        onChange={v => setEditForm(p => p ? { ...p, posto: v } : null)}
+                        suggestions={sugestoes.postos}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="sm:col-span-3"><label className={labelCls}>Observações</label>
+                      <SuggestionInput
+                        type="text"
+                        value={editForm!.observacoes}
+                        onChange={v => setEditForm(p => p ? { ...p, observacoes: v } : null)}
+                        suggestions={sugestoes.observacoes}
+                        className={inputCls}
+                      />
                     </div>
                   </div>
                   <label className="flex items-center gap-2 text-xs text-gray-400">
