@@ -1,5 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { usePwaInstall } from '../hooks/usePwaInstall'
+import InstallAppModal from './InstallAppModal'
 
 export interface NavItem {
   to: string
@@ -66,6 +68,15 @@ interface SidebarProps {
 export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
   const location = useLocation()
   const isMoto = carro?.tipoVeiculo === 'MOTO' || carro?.modelo?.toLowerCase().includes('moto') || carro?.modelo?.toLowerCase().includes('suzuki')
+  const { isInstalled, isIos, promptInstall } = usePwaInstall()
+  const [showInstallModal, setShowInstallModal] = useState(false)
+
+  const handleInstallClick = async () => {
+    const result = await promptInstall()
+    if (result === 'manual') {
+      setShowInstallModal(true)
+    }
+  }
 
   // Fecha o drawer mobile ao navegar
   useEffect(() => {
@@ -209,6 +220,16 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
 
   const renderFooter = () => (
     <div className="p-3 border-t border-purple-900/30 shrink-0 space-y-1.5 bg-[#0a0a14]">
+      {!isInstalled && (
+        <button
+          onClick={handleInstallClick}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-purple-600/80 to-indigo-600/80 hover:from-purple-600 hover:to-indigo-600 transition-all border border-purple-400/30 shadow-md shadow-purple-950/40"
+        >
+          <span className="text-sm">📲</span>
+          <span>Instalar App</span>
+        </button>
+      )}
+
       <button
         onClick={handleSwitchVehicle}
         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-purple-300 hover:text-white hover:bg-purple-900/20 transition-all border border-purple-800/25"
@@ -256,6 +277,10 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
         {renderNavList()}
         {renderFooter()}
       </aside>
+
+      {showInstallModal && (
+        <InstallAppModal isIos={isIos} onClose={() => setShowInstallModal(false)} />
+      )}
     </>
   )
 }

@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { useLocation, NavLink } from 'react-router-dom'
+import { usePwaInstall } from '../hooks/usePwaInstall'
+import InstallAppModal from './InstallAppModal'
 
 interface CarroInfo {
   modelo?: string
@@ -32,6 +35,15 @@ const ROUTE_INFO: Record<string, { title: string; icon: string; category: string
 
 export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
   const { pathname } = useLocation()
+  const { isInstalled, isIos, promptInstall } = usePwaInstall()
+  const [showInstallModal, setShowInstallModal] = useState(false)
+
+  const handleInstallClick = async () => {
+    const result = await promptInstall()
+    if (result === 'manual') {
+      setShowInstallModal(true)
+    }
+  }
 
   let current = ROUTE_INFO[pathname]
   if (!current && pathname.startsWith('/pecas/')) {
@@ -97,7 +109,18 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
         </NavLink>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-purple-300 bg-purple-950/60 border border-purple-800/40 px-2 py-1 rounded-md font-medium truncate max-w-[120px]">
+          {!isInstalled && (
+            <button
+              onClick={handleInstallClick}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-sm shadow-purple-950/40 transition-colors"
+              title="Instalar aplicativo no celular"
+            >
+              <span>📲</span>
+              <span>App</span>
+            </button>
+          )}
+
+          <span className="text-xs text-purple-300 bg-purple-950/60 border border-purple-800/40 px-2 py-1 rounded-md font-medium truncate max-w-[100px]">
             {current.title}
           </span>
 
@@ -112,6 +135,10 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
           </button>
         </div>
       </header>
+
+      {showInstallModal && (
+        <InstallAppModal isIos={isIos} onClose={() => setShowInstallModal(false)} />
+      )}
     </>
   )
 }
