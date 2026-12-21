@@ -6,7 +6,7 @@ export default function DelReyIcon({ className }: { className?: string }) {
       viewBox="0 0 260 88"
       className={className}
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="Ford Del Rey"
+      aria-label="Veículo"
     >
       {/* Sombra no chão */}
       <ellipse cx="115" cy="86" rx="108" ry="4" fill="rgba(0,0,0,0.25)" />

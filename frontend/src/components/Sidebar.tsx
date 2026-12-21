@@ -170,8 +170,8 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
             <span className="text-white text-base">🏎️</span>
           </div>
           <div>
-            <span className="font-bold text-white text-base tracking-tight block">
-              Del Rey <span className="text-purple-400 font-extrabold">1990</span>
+            <span className="font-extrabold text-white text-base tracking-wider block">
+              DR<span className="text-purple-400">M</span>
             </span>
             <span className="text-[10px] text-gray-500 font-medium tracking-wider uppercase block">
               Gestão Veicular
@@ -199,7 +199,7 @@ export default function Sidebar({ carro, mobileOpen, onClose }: SidebarProps) {
           </span>
           <div className="truncate">
             <p className="text-xs font-semibold text-white truncate">
-              {carro?.modelo ? `${carro.modelo} ${carro.ano || ''}` : 'Del Rey 1990'}
+              {carro?.modelo ? `${carro.modelo} ${carro.ano || ''}` : 'Meu Veículo'}
             </p>
             <p className="text-[10px] text-gray-400 truncate">
               {carro?.placa ? `Placa: ${carro.placa}` : 'Veículo Ativo'}

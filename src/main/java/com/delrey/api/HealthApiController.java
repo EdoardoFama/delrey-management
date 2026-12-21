@@ -25,7 +25,7 @@ public class HealthApiController {
     public ResponseEntity<Map<String, Object>> health() {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "UP");
-        response.put("service", "delrey-management");
+        response.put("service", "drm");
         response.put("timestamp", System.currentTimeMillis());
 
         try {
@@ -44,7 +44,7 @@ public class HealthApiController {
     public ResponseEntity<Map<String, Object>> root() {
         return ResponseEntity.ok(Map.of(
                 "status", "UP",
-                "name", "Del Rey Management API",
+                "name", "DRM API",
                 "message", "Backend operacional. Acesse a interface na Vercel.",
                 "docs", "/api/health"
         ));

@@ -14,8 +14,8 @@
     <groupId>com.delrey</groupId>
     <artifactId>delrey-management</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>delrey-management</name>
-    <description>Sistema de manutenção do Ford Del Rey 1990 AP 1.8 Ghia</description>
+    <name>drm</name>
+    <description>DRM — Sistema de gestão e manutenção veicular</description>
 
     <properties>
         <java.version>21</java.version>

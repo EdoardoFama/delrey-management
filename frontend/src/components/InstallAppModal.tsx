@@ -17,12 +17,12 @@ export default function InstallAppModal({ isIos, onClose }: InstallAppModalProps
           <div className="flex items-center gap-3">
             <img
               src="/icons/icon-192.png"
-              alt="Del Rey Management"
+              alt="DRM"
               className="w-12 h-12 rounded-xl border border-purple-500/30 shadow-md"
             />
             <div>
               <h2 className="text-base font-bold text-white">Instalar no Celular</h2>
-              <p className="text-xs text-purple-300/80">Del Rey Management · App</p>
+              <p className="text-xs text-purple-300/80">DRM · Aplicativo</p>
             </div>
           </div>
           <button

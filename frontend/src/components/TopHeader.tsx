@@ -54,7 +54,7 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
   }
 
   const isMoto = carro?.tipoVeiculo === 'MOTO' || carro?.modelo?.toLowerCase().includes('moto') || carro?.modelo?.toLowerCase().includes('suzuki')
-  const veiculoNome = carro?.modelo ? `${carro.modelo} ${carro.ano || ''}` : 'Del Rey 1990'
+  const veiculoNome = carro?.modelo ? `${carro.modelo} ${carro.ano || ''}` : 'Meu Veículo'
 
   return (
     <>
@@ -103,8 +103,8 @@ export default function TopHeader({ carro, onOpenMobile }: TopHeaderProps) {
       <header className="md:hidden sticky top-0 z-20 h-14 bg-[#0c0c17]/95 backdrop-blur-md border-b border-purple-900/40 px-4 flex items-center justify-between">
         <NavLink to="/" className="flex items-center gap-2">
           <span className="text-lg">🏎️</span>
-          <span className="font-bold text-white text-base tracking-tight">
-            Del Rey <span className="text-purple-400 font-extrabold">1990</span>
+          <span className="font-extrabold text-white text-base tracking-wider">
+            DR<span className="text-purple-400">M</span>
           </span>
         </NavLink>
 

@@ -1,7 +1,7 @@
-# Del Rey Management
+# DRM
 
-Sistema pessoal de gestão e manutenção do **Ford Del Rey 1990 AP 1.8 Ghia**.  
-Controle completo de gastos, peças, serviços, combustível, hodômetro e muito mais — com interface moderna e dark mode.
+Sistema completo de gestão e manutenção de veículos (carros e motos).  
+Controle completo de gastos, peças, serviços, combustível, hodômetro, alertas e projeções — com interface moderna, PWA instalável e dark mode.
 
 ---
 

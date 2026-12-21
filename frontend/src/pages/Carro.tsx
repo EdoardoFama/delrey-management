@@ -111,9 +111,11 @@ export default function Carro() {
           {carro.fotoUrl ? (
             <img
               src={`${carro.fotoUrl}?t=${Date.now()}`}
-              alt="Ford Del Rey"
+              alt={carro.modelo || 'Veículo'}
               className="h-full w-full object-contain"
             />
+          ) : carro.tipoVeiculo === 'MOTO' || carro.modelo?.toLowerCase().includes('moto') || carro.modelo?.toLowerCase().includes('suzuki') ? (
+            <span className="text-7xl opacity-60 select-none">🏍️</span>
           ) : (
             <DelReyIcon className="h-28 w-auto opacity-60" />
           )}
@@ -165,7 +167,7 @@ export default function Carro() {
               onChange={handleChange}
               rows={3}
               className={inputClass}
-              placeholder="Notas sobre o carro..."
+              placeholder="Notas sobre o veículo..."
             />
           ) : (
             <p className={valueClass}>{carro.observacoes || <span className="text-gray-600 font-normal">—</span>}</p>

@@ -1,7 +1,7 @@
 {
-  "name": "Del Rey Management",
-  "short_name": "Del Rey",
-  "description": "Gestão completa de manutenção, compras, serviços, combustível e alertas do seu veículo",
+  "name": "DRM",
+  "short_name": "DRM",
+  "description": "DRM — Gestão completa de manutenção, compras, serviços, combustível e alertas dos seus veículos",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,7 +9,11 @@
   "background_color": "#0a0a12",
   "theme_color": "#0d0d1a",
   "lang": "pt-BR",
-  "categories": ["utilities", "productivity", "lifestyle"],
+  "categories": [
+    "utilities",
+    "productivity",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

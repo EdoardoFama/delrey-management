@@ -152,7 +152,7 @@ export default function Servicos() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white">Serviços</h1>
-          <p className="text-gray-500 text-sm mt-1">Trabalhos realizados no Del Rey</p>
+          <p className="text-gray-500 text-sm mt-1">Trabalhos e manutenções realizados no veículo</p>
         </div>
         <button
           onClick={() => { setShowForm(!showForm); setForm(emptyForm()) }}

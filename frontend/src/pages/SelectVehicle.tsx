@@ -66,8 +66,10 @@ export default function SelectVehicle() {
 
       <div className="relative w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/30 mb-4 px-3">
-            <span className="text-white font-bold text-xl tracking-wider">GARAGEM</span>
+          <div className="inline-flex items-center justify-center w-24 h-16 rounded-2xl bg-purple-600/20 border border-purple-500/30 mb-4 px-3 shadow-lg shadow-purple-950/30">
+            <span className="text-white font-extrabold text-2xl tracking-widest">
+              DR<span className="text-purple-400">M</span>
+            </span>
           </div>
           <h1 className="text-2xl font-bold text-white">Selecione seu Veículo</h1>
           <p className="text-gray-500 text-sm mt-1">Escolha qual veículo deseja gerenciar</p>
