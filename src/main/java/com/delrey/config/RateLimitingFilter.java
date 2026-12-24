@@ -41,9 +41,18 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             String clientIp = getClientIp(request);
             long now = System.currentTimeMillis();
 
-            if ("/api/login".equals(path) && "POST".equalsIgnoreCase(request.getMethod())) {
+            boolean isAuthWrite = "POST".equalsIgnoreCase(request.getMethod()) && (
+                    "/api/login".equals(path) ||
+                    "/api/auth/login".equals(path) ||
+                    "/api/auth/register".equals(path) ||
+                    "/api/auth/verify-email".equals(path) ||
+                    "/api/auth/resend-code".equals(path) ||
+                    "/api/auth/forgot-password".equals(path) ||
+                    "/api/auth/reset-password".equals(path)
+            );
+            if (isAuthWrite) {
                 if (isRateLimited(clientIp, loginRateMap, MAX_LOGIN_REQUESTS_PER_MINUTE, now)) {
-                    sendRateLimitResponse(response, "Muitas tentativas de login. Por favor, aguarde um minuto.");
+                    sendRateLimitResponse(response, "Muitas tentativas. Por favor, aguarde um minuto.");
                     return;
                 }
             } else {

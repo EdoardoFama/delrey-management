@@ -9,6 +9,8 @@ import Servicos from './pages/Servicos'
 import Pecas from './pages/Pecas'
 import PecaDetalhe from './pages/PecaDetalhe'
 import Login from './pages/Login'
+import Cadastro from './pages/Cadastro'
+import RecuperarSenha from './pages/RecuperarSenha'
 import Carro from './pages/Carro'
 import Alertas from './pages/Alertas'
 import Garantia from './pages/Garantia'
@@ -60,6 +62,16 @@ function Layout() {
   if (pathname === '/login') {
     if (token) return <Navigate to="/" replace />
     return <Login />
+  }
+
+  if (pathname === '/cadastro') {
+    if (token) return <Navigate to="/" replace />
+    return <Cadastro />
+  }
+
+  if (pathname === '/recuperar-senha') {
+    if (token) return <Navigate to="/" replace />
+    return <RecuperarSenha />
   }
 
   if (!token) {

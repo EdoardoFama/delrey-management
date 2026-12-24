@@ -1,22 +1,21 @@
 package com.delrey.config;
 
+import com.delrey.usuario.UsuarioRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -35,38 +34,17 @@ public class SecurityConfig {
     private final RateLimitingFilter rateLimitingFilter;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtService jwtService;
+    private final UsuarioRepository usuarioRepository;
 
     public SecurityConfig(RateLimitingFilter rateLimitingFilter,
                           JwtAuthenticationFilter jwtAuthenticationFilter,
-                          JwtService jwtService) {
+                          JwtService jwtService,
+                          UsuarioRepository usuarioRepository) {
         this.rateLimitingFilter = rateLimitingFilter;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.jwtService = jwtService;
+        this.usuarioRepository = usuarioRepository;
     }
-
-    @Value("${app.users.admin.username:delrey}")
-    private String adminUsername;
-
-    @Value("${app.users.admin.password:delrey123}")
-    private String adminPassword;
-
-    @Value("${app.users.kaio.username:kaiolucas}")
-    private String kaioUsername;
-
-    @Value("${app.users.kaio.password:aecproblematica}")
-    private String kaioPassword;
-
-    @Value("${app.users.tigo5x.username:tigo5x}")
-    private String tigoUsername;
-
-    @Value("${app.users.tigo5x.password:tigo5x123}")
-    private String tigoPassword;
-
-    @Value("${app.users.monza.username:monza}")
-    private String monzaUsername;
-
-    @Value("${app.users.monza.password:monza123}")
-    private String monzaPassword;
 
     @Value("${cors.allowed-origins:http://localhost:5173,http://localhost:3000,https://*.vercel.app}")
     private String allowedOrigins;
@@ -79,31 +57,6 @@ public class SecurityConfig {
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
-    }
-
-    @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder encoder) {
-        var admin = User.withUsername(adminUsername)
-                .password(encoder.encode(adminPassword))
-                .roles("USER")
-                .build();
-
-        var kaio = User.withUsername(kaioUsername)
-                .password(encoder.encode(kaioPassword))
-                .roles("USER")
-                .build();
-
-        var tigo = User.withUsername(tigoUsername)
-                .password(encoder.encode(tigoPassword))
-                .roles("USER")
-                .build();
-
-        var monza = User.withUsername(monzaUsername)
-                .password(encoder.encode(monzaPassword))
-                .roles("USER")
-                .build();
-
-        return new InMemoryUserDetailsManager(admin, kaio, tigo, monza);
     }
 
     @Bean
@@ -143,7 +96,14 @@ public class SecurityConfig {
             .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/login", "/logout", "/health", "/api/health", "/", "/api/login", "/api/auth/login", "/api/logout").permitAll()
+                .requestMatchers(
+                    "/login", "/cadastro", "/recuperar-senha", "/logout",
+                    "/health", "/api/health", "/",
+                    "/api/login", "/api/logout",
+                    "/api/auth/login", "/api/auth/register",
+                    "/api/auth/verify-email", "/api/auth/resend-code",
+                    "/api/auth/forgot-password", "/api/auth/reset-password"
+                ).permitAll()
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex
@@ -162,9 +122,20 @@ public class SecurityConfig {
                     response.getWriter().write("{\"status\":\"ok\",\"token\":\"" + token + "\",\"username\":\"" + username + "\",\"expiresIn\":" + (jwtService.getJwtExpirationMs() / 1000) + "}");
                 })
                 .failureHandler((request, response, exception) -> {
-                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json; charset=UTF-8");
-                    response.getWriter().write("{\"error\":\"Credenciais inválidas\"}");
+                    if (exception instanceof DisabledException) {
+                        String loginParam = request.getParameter("username");
+                        String email = loginParam != null
+                                ? usuarioRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase(loginParam.trim(), loginParam.trim())
+                                    .map(u -> u.getEmail())
+                                    .orElse("")
+                                : "";
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.getWriter().write("{\"error\":\"E-mail ainda não verificado. Confirme o código enviado para seu e-mail.\",\"needsVerification\":true,\"email\":\"" + email + "\"}");
+                    } else {
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.getWriter().write("{\"error\":\"Credenciais inválidas\"}");
+                    }
                 })
                 .permitAll()
             )
