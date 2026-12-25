@@ -15,12 +15,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 @RestController
@@ -32,6 +36,21 @@ public class AuthApiController {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int CODE_EXPIRY_MINUTES = 15;
     private static final int RESEND_COOLDOWN_SECONDS = 60;
+    private static final int MAX_CODE_ATTEMPTS = 5;
+
+    private final Map<String, AtomicInteger> codeAttemptCounters = new ConcurrentHashMap<>();
+
+    private boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) return false;
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private int incrementCodeAttempt(String key) {
+        if (codeAttemptCounters.size() > 1000) {
+            codeAttemptCounters.clear();
+        }
+        return codeAttemptCounters.computeIfAbsent(key, k -> new AtomicInteger(0)).incrementAndGet();
+    }
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -192,13 +211,24 @@ public class AuthApiController {
             return ResponseEntity.ok(body);
         }
 
-        if (usuario.getCodigoVerificacao() == null || !usuario.getCodigoVerificacao().equals(codigo)) {
-            return badRequest("Código inválido. Confira o número enviado para seu e-mail.");
-        }
-
         if (usuario.getCodigoVerificacaoExpiraEm() == null || LocalDateTime.now().isAfter(usuario.getCodigoVerificacaoExpiraEm())) {
             return badRequest("Este código expirou. Clique em 'Reenviar código' para receber um novo.");
         }
+
+        String attemptKey = "verify:" + usuario.getEmail().toLowerCase();
+        if (!constantTimeEquals(usuario.getCodigoVerificacao(), codigo)) {
+            if (incrementCodeAttempt(attemptKey) >= MAX_CODE_ATTEMPTS) {
+                usuario.setCodigoVerificacao(null);
+                usuario.setCodigoVerificacaoExpiraEm(null);
+                usuarioRepository.save(usuario);
+                codeAttemptCounters.remove(attemptKey);
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(Map.of("error", "Muitas tentativas incorretas. Clique em 'Reenviar código' para gerar um novo."));
+            }
+            return badRequest("Código inválido. Confira o número enviado para seu e-mail.");
+        }
+
+        codeAttemptCounters.remove(attemptKey);
 
         usuario.setEmailVerificado(true);
         usuario.setCodigoVerificacao(null);
@@ -315,12 +345,24 @@ public class AuthApiController {
         }
 
         Usuario usuario = opt.get();
-        if (usuario.getTokenResetSenha() == null || !usuario.getTokenResetSenha().equals(codigo)) {
-            return badRequest("Código inválido.");
-        }
         if (usuario.getTokenResetExpiraEm() == null || LocalDateTime.now().isAfter(usuario.getTokenResetExpiraEm())) {
             return badRequest("Este código expirou. Solicite um novo código.");
         }
+
+        String attemptKey = "reset:" + usuario.getEmail().toLowerCase();
+        if (!constantTimeEquals(usuario.getTokenResetSenha(), codigo)) {
+            if (incrementCodeAttempt(attemptKey) >= MAX_CODE_ATTEMPTS) {
+                usuario.setTokenResetSenha(null);
+                usuario.setTokenResetExpiraEm(null);
+                usuarioRepository.save(usuario);
+                codeAttemptCounters.remove(attemptKey);
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(Map.of("error", "Muitas tentativas incorretas. Solicite um novo código de recuperação."));
+            }
+            return badRequest("Código inválido.");
+        }
+
+        codeAttemptCounters.remove(attemptKey);
 
         usuario.setPasswordHash(passwordEncoder.encode(novaSenha));
         usuario.setTokenResetSenha(null);

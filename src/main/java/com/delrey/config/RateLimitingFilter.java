@@ -66,7 +66,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private static final int MAX_BUCKET_ENTRIES = 500;
+
     private boolean isRateLimited(String key, Map<String, RateBucket> map, int maxLimit, long now) {
+        if (map.size() > MAX_BUCKET_ENTRIES) {
+            map.entrySet().removeIf(entry -> (now - entry.getValue().windowStart) > 60000);
+        }
+
         RateBucket bucket = map.compute(key, (k, v) -> {
             if (v == null || (now - v.windowStart) > 60000) {
                 return new RateBucket(now);

@@ -7,7 +7,6 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-    database-platform: org.hibernate.dialect.PostgreSQLDialect
     open-in-view: false
   flyway:
     enabled: true
@@ -51,6 +50,9 @@ app:
     kaio:
       username: ${APP_KAIO_USERNAME:${APP_KAIO_USER:kaiolucas}}
       password: ${APP_KAIO_PASSWORD:${APP_KAIO_PASS:aecproblematica}}
+    tigo5x:
+      username: ${APP_TIGO_USERNAME:${APP_TIGO_USER:tigo5x}}
+      password: ${APP_TIGO_PASSWORD:${APP_TIGO_PASS:tigo5x123}}
     monza:
       username: ${APP_MONZA_USERNAME:${APP_MONZA_USER:monza}}
       password: ${APP_MONZA_PASSWORD:${APP_MONZA_PASS:monza123}}

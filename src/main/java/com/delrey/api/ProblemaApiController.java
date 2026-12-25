@@ -91,16 +91,24 @@ public class ProblemaApiController {
 
     @PostMapping
     public ProblemaDto criar(@RequestBody ProblemaInput req) {
+        if (req.titulo() == null || req.titulo().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Título do problema é obrigatório");
+        }
         Carro carro = userContextService.getCarroDoUsuarioAtual();
         Problema p = new Problema();
         p.setCarro(carro);
-        p.setTitulo(req.titulo());
-        p.setSintoma(req.sintoma());
+        p.setTitulo(req.titulo().trim());
+        p.setSintoma(req.sintoma() != null ? req.sintoma() : "");
         p.setDataInicio(req.dataInicio() != null ? req.dataInicio() : LocalDate.now());
         p.setDataResolucao(req.dataResolucao());
         p.setObservacoes(req.observacoes());
         if (req.trocaIdResolveu() != null) {
-            trocaRepository.findById(req.trocaIdResolveu()).ifPresent(p::setTrocaResolveu);
+            var troca = trocaRepository.findById(req.trocaIdResolveu())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Troca não encontrada"));
+            if (!troca.getCarro().getId().equals(carro.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Troca informada não pertence ao veículo atual");
+            }
+            p.setTrocaResolveu(troca);
         }
         if (req.pecaSuspeitaIds() != null) {
             List<Peca> suspeitas = req.pecaSuspeitaIds().stream()
@@ -125,7 +133,12 @@ public class ProblemaApiController {
         p.setDataResolucao(req.dataResolucao());
         p.setObservacoes(req.observacoes());
         if (req.trocaIdResolveu() != null) {
-            trocaRepository.findById(req.trocaIdResolveu()).ifPresent(p::setTrocaResolveu);
+            var troca = trocaRepository.findById(req.trocaIdResolveu())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Troca não encontrada"));
+            if (!troca.getCarro().getId().equals(carroUsuario.getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Troca informada não pertence ao veículo atual");
+            }
+            p.setTrocaResolveu(troca);
         } else {
             p.setTrocaResolveu(null);
         }

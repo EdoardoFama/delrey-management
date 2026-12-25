@@ -20,7 +20,8 @@ public class UserContextService {
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
             return auth.getName();
         }
-        return "delrey";
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.UNAUTHORIZED, "Não autenticado");
     }
 
     public Carro getCarroDoUsuarioAtual() {

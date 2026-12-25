@@ -10,6 +10,23 @@ function getVehicleHeader(): Record<string, string> {
   return vehicleId ? { 'X-Vehicle-Id': vehicleId } : {}
 }
 
+async function extractErrorMessage(res: Response): Promise<string> {
+  try {
+    const data = await res.json() as { error?: string }
+    if (data?.error) return data.error
+  } catch {
+    // ignore non-JSON body
+  }
+  return `Erro ${res.status}`
+}
+
+function handleUnauthorized(): never {
+  localStorage.removeItem('jwt_token')
+  localStorage.removeItem('cached_carro')
+  window.location.href = '/login'
+  throw new Error('Não autenticado')
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(base + path, {
     credentials: 'include',
@@ -23,12 +40,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   })
 
   if (res.status === 401) {
-    localStorage.removeItem('jwt_token')
-    window.location.href = '/login'
-    throw new Error('Não autenticado')
+    handleUnauthorized()
   }
 
-  if (!res.ok) throw new Error(`Erro ${res.status}`)
+  if (!res.ok) throw new Error(await extractErrorMessage(res))
   if (res.status === 204) return undefined as T
   return res.json()
 }
@@ -91,12 +106,8 @@ export const api = {
       headers: { ...getAuthHeader(), ...getVehicleHeader() },
       body: form
     })
-    if (res.status === 401) {
-      localStorage.removeItem('jwt_token')
-      window.location.href = '/login'
-      throw new Error('Não autenticado')
-    }
-    if (!res.ok) throw new Error(`Erro ${res.status}`)
+    if (res.status === 401) handleUnauthorized()
+    if (!res.ok) throw new Error(await extractErrorMessage(res))
     return res.json()
   },
   uploadCarroFoto: async (file: File) => {
@@ -108,12 +119,8 @@ export const api = {
       headers: { ...getAuthHeader(), ...getVehicleHeader() },
       body: form
     })
-    if (res.status === 401) {
-      localStorage.removeItem('jwt_token')
-      window.location.href = '/login'
-      throw new Error('Não autenticado')
-    }
-    if (!res.ok) throw new Error(`Erro ${res.status}`)
+    if (res.status === 401) handleUnauthorized()
+    if (!res.ok) throw new Error(await extractErrorMessage(res))
     return res.json()
   },
 }

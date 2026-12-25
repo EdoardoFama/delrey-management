@@ -13,12 +13,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Map<String, String> legacyHashCache = new ConcurrentHashMap<>();
 
     @Value("${app.users.admin.username:delrey}")
     private String adminUsername;
@@ -54,12 +56,12 @@ public class CustomUserDetailsService implements UserDetailsService {
                 adminUsername.toLowerCase(), adminPassword,
                 kaioUsername.toLowerCase(), kaioPassword,
                 tigoUsername.toLowerCase(), tigoPassword,
-                monzaUsername.toLowerCase(), monzaPassword
-        );
+                monzaUsername.toLowerCase(), monzaPassword);
     }
 
     public boolean isLegacyUsername(String username) {
-        if (username == null) return false;
+        if (username == null)
+            return false;
         return getLegacyUsers().containsKey(username.trim().toLowerCase());
     }
 
@@ -71,7 +73,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         String normalized = loginInput.trim();
 
         // 1. Procura na tabela de usuários (por username ou e-mail)
-        Optional<Usuario> optUsuario = usuarioRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase(normalized, normalized);
+        Optional<Usuario> optUsuario = usuarioRepository.findByUsernameIgnoreCaseOrEmailIgnoreCase(normalized,
+                normalized);
         if (optUsuario.isPresent()) {
             Usuario u = optUsuario.get();
             return User.withUsername(u.getUsername())
@@ -81,12 +84,16 @@ public class CustomUserDetailsService implements UserDetailsService {
                     .build();
         }
 
-        // 2. Fallback para as 4 contas legadas configuradas por variável de ambiente
+        // 2. Fallback para as 4 contas legadas (hash BCrypt em cache para evitar custo
+        // de CPU a cada request)
         String lower = normalized.toLowerCase();
         String legacyPassword = getLegacyUsers().get(lower);
         if (legacyPassword != null) {
+            String cachedHash = legacyHashCache.computeIfAbsent(
+                    lower + ":" + legacyPassword,
+                    k -> passwordEncoder.encode(legacyPassword));
             return User.withUsername(lower)
-                    .password(passwordEncoder.encode(legacyPassword))
+                    .password(cachedHash)
                     .roles("USER")
                     .build();
         }

@@ -4,20 +4,37 @@ import com.delrey.carro.Carro;
 import com.delrey.carro.CarroRepository;
 import com.delrey.config.UserContextService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/carro")
 public class CarroApiController {
+
+    private static final long MAX_PHOTO_BYTES = 5L * 1024 * 1024; // 5 MB
+    private static final Set<String> ALLOWED_PHOTO_EXTENSIONS = Set.of(
+            ".jpg", ".jpeg", ".png", ".webp", ".gif"
+    );
+    private static final Map<String, MediaType> PHOTO_MIME = Map.of(
+            ".jpg", MediaType.IMAGE_JPEG,
+            ".jpeg", MediaType.IMAGE_JPEG,
+            ".png", MediaType.IMAGE_PNG,
+            ".webp", MediaType.parseMediaType("image/webp"),
+            ".gif", MediaType.IMAGE_GIF
+    );
 
     private final CarroRepository carroRepository;
     private final UserContextService userContextService;
@@ -95,18 +112,39 @@ public class CarroApiController {
     public CarroDto uploadFoto(@RequestParam("file") MultipartFile file) throws IOException {
         Carro carro = userContextService.getCarroDoUsuarioAtual();
 
-        Path dir = Paths.get(uploadDir);
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arquivo vazio não permitido.");
+        }
+        if (file.getSize() > MAX_PHOTO_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "A foto excede o limite máximo de 5 MB.");
+        }
+
+        String orig = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
+        int dotIdx = orig.lastIndexOf('.');
+        String ext = dotIdx >= 0 ? orig.substring(dotIdx).toLowerCase() : "";
+        if (!ALLOWED_PHOTO_EXTENSIONS.contains(ext)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Formato de imagem não permitido. Use: .jpg, .jpeg, .png, .webp ou .gif."
+            );
+        }
+
+        Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
         Files.createDirectories(dir);
 
-        String ext = "";
-        String orig = file.getOriginalFilename();
-        if (orig != null && orig.contains(".")) ext = orig.substring(orig.lastIndexOf('.'));
-
         String filename = "carro-" + UUID.randomUUID() + ext;
-        Path dest = dir.resolve(filename);
+        Path dest = dir.resolve(filename).normalize();
+        if (!dest.startsWith(dir)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caminho de arquivo inválido.");
+        }
 
         if (carro.getFotoPath() != null) {
-            try { Files.deleteIfExists(Paths.get(uploadDir, carro.getFotoPath())); } catch (Exception ignored) {}
+            try {
+                Path oldPath = dir.resolve(carro.getFotoPath()).normalize();
+                if (oldPath.startsWith(dir)) {
+                    Files.deleteIfExists(oldPath);
+                }
+            } catch (Exception ignored) {}
         }
 
         Files.copy(file.getInputStream(), dest);
@@ -119,13 +157,20 @@ public class CarroApiController {
         Carro carro = userContextService.getCarroDoUsuarioAtual();
         if (carro.getFotoPath() == null) return ResponseEntity.notFound().build();
 
-        Path path = Paths.get(uploadDir, carro.getFotoPath());
-        if (!Files.exists(path)) return ResponseEntity.notFound().build();
+        Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Path path = dir.resolve(carro.getFotoPath()).normalize();
+        if (!path.startsWith(dir) || !Files.exists(path)) return ResponseEntity.notFound().build();
 
         byte[] bytes = Files.readAllBytes(path);
-        String type = Files.probeContentType(path);
-        MediaType mediaType = type != null ? MediaType.parseMediaType(type) : MediaType.IMAGE_JPEG;
+        String name = path.getFileName().toString().toLowerCase();
+        int dotIdx = name.lastIndexOf('.');
+        String ext = dotIdx >= 0 ? name.substring(dotIdx) : "";
+        MediaType mediaType = PHOTO_MIME.getOrDefault(ext, MediaType.IMAGE_JPEG);
 
-        return ResponseEntity.ok().contentType(mediaType).body(bytes);
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
+                .body(bytes);
     }
 }
